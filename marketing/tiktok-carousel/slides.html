@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cutroom TikTok carousel</title>
+<!--
+  Eight 1080×1920 slides for a TikTok photo carousel. Render with:  node render.cjs
+  TikTok draws its own interface over a photo post, so content stays inside a safe area:
+  top 170 px (tabs, photo dots), right 150 px below y 900 (like/comment/share), bottom 440 px (name, caption, sound).
+  Add ?guides to the URL to see those zones.
+-->
+<style>
+  :root {
+    --bg: #121519;
+    --panel: #1d2126;
+    --panel-raised: #252a31;
+    --input: #171b20;
+    --line: #323942;
+    --line-strong: #4a5461;
+    --text: #e8edf2;
+    --text-2: #b4bec9;
+    --muted: #8d99a6;
+    --accent: #9cc8ef;
+    --accent-ink: #142332;
+    --lilac: #cbb5ef;
+    --selected: #293f53;
+    --amber: #e3bf7a;
+    --amber-bg: #3c3325;
+    --green: #a4d3b4;
+    --green-bg: #263a30;
+    --video: #304c5a; --video-b: #6f97aa; --video-t: #d9edf5;
+    --comp: #45405d; --comp-b: #a297c1; --comp-t: #e9e0ff;
+    --cap: #4b4937; --cap-b: #b5ac78; --cap-t: #f0ebcc;
+    --aud: #2e4c43; --aud-b: #83ad9b; --aud-t: #d8eee5;
+    --display: "Inter Display", "Inter", -apple-system, sans-serif;
+    --ui: "Inter", -apple-system, sans-serif;
+    --mono: "DejaVu Sans Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #000; font-family: var(--ui); color: var(--text); -webkit-font-smoothing: antialiased; }
+  .slide {
+    position: relative; width: 1080px; height: 1920px; overflow: hidden;
+    background: var(--bg); margin: 0 auto 40px;
+  }
+  /* --- frame: brand row, headline, sub --- */
+  .top { position: absolute; left: 72px; right: 72px; top: 196px; display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 18px; font: 600 34px/1 var(--display); letter-spacing: -0.01em; }
+  .brand img { width: 56px; height: 56px; display: block; }
+  .count { font: 500 28px/1 var(--ui); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .head { position: absolute; left: 72px; right: 72px; top: 300px; }
+  h1 { font: 700 100px/1.02 var(--display); letter-spacing: -0.035em; text-wrap: balance; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .sub { margin-top: 30px; font: 400 38px/1.35 var(--ui); color: var(--text-2); max-width: 880px; text-wrap: pretty; }
+  .stage { position: absolute; left: 72px; right: 72px; }
+
+  /* --- shared UI bits, drawn after Cutroom's own components --- */
+  .card { background: var(--panel); border: 2px solid var(--line); border-radius: 28px; }
+  .label { font: 600 24px/1 var(--ui); color: var(--muted); letter-spacing: 0.02em; }
+  .pill { display: inline-flex; align-items: center; gap: 12px; height: 60px; padding: 0 26px; border-radius: 999px; font: 600 28px/1 var(--ui); }
+  .btn { background: var(--accent); color: var(--accent-ink); }
+  .ghost { border: 2px solid var(--line-strong); color: var(--text); }
+  .ico { width: 30px; height: 30px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .frame { position: relative; overflow: hidden; border-radius: 20px; background: #000; }
+  .frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .msg-user { align-self: flex-end; max-width: 690px; background: var(--selected); color: var(--text); border-radius: 30px 30px 8px 30px; padding: 26px 32px; font: 400 34px/1.38 var(--ui); }
+  .claude { display: flex; align-items: center; gap: 14px; font: 600 26px/1 var(--ui); color: var(--text-2); }
+  .claude i { width: 16px; height: 16px; border-radius: 50%; background: var(--lilac); }
+  .step { display: flex; align-items: center; gap: 18px; font: 400 30px/1.3 var(--ui); color: var(--text-2); }
+  .step .ico { color: var(--green); }
+  .step b { color: var(--text); font-weight: 600; }
+  .change { border: 2px dashed var(--amber); background: var(--amber-bg); border-radius: 20px; padding: 22px 26px; display: flex; align-items: center; justify-content: space-between; }
+  .change > span { font: 600 30px/1 var(--ui); color: var(--amber); }
+  .change div { display: flex; gap: 14px; }
+  .change .pill { height: 52px; font-size: 25px; padding: 0 22px; }
+  .keep { background: var(--amber); color: #2b2416; }
+  .revert { border: 2px solid #7c6a46; color: var(--amber); }
+
+  /* captions burned into a frame */
+  .burn { position: absolute; left: 0; right: 0; text-align: center; font: 800 46px/1.15 var(--display); letter-spacing: -0.01em; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.35), 0 0 18px rgba(0,0,0,.35); }
+  .burn mark { background: none; color: #ffe08a; }
+
+  /* timeline */
+  .tl { padding: 28px 28px 30px; }
+  .ruler { position: relative; height: 34px; margin-left: 130px; font: 500 22px/1 var(--mono); color: var(--muted); }
+  .ruler span { position: absolute; top: 0; }
+  .track { display: flex; align-items: center; height: 70px; gap: 0; }
+  .track > .name { width: 130px; flex: none; font: 500 23px/1 var(--ui); color: var(--muted); }
+  .lane { position: relative; flex: 1; height: 54px; }
+  .clip { position: absolute; top: 0; bottom: 0; border-radius: 8px; border: 2px solid; padding: 0 12px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; font: 500 21px/1 var(--ui); }
+  .c-video { background: var(--video); border-color: var(--video-b); color: var(--video-t); }
+  .c-comp { background: var(--comp); border-color: var(--comp-b); color: var(--comp-t); }
+  .c-cap { background: var(--cap); border-color: var(--cap-b); color: var(--cap-t); }
+  .c-aud { background: var(--aud); border-color: var(--aud-b); color: var(--aud-t); }
+  .c-new { outline: 3px dashed var(--amber); outline-offset: 4px; }
+  .playhead { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--text); }
+  .playhead::before { content: ""; position: absolute; top: -4px; left: -9px; border: 10px solid transparent; border-top: 14px solid var(--text); }
+
+  .guides .slide::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(rgba(255,0,80,.22), rgba(255,0,80,.22)) top / 100% 170px no-repeat,
+      linear-gradient(rgba(255,0,80,.22), rgba(255,0,80,.22)) bottom / 100% 440px no-repeat,
+      linear-gradient(rgba(255,0,80,.22), rgba(255,0,80,.22)) right 0 top 900px / 150px 580px no-repeat;
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <!-- Lucide icons (ISC), the set Cutroom uses -->
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="film" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4"/></symbol>
+  <symbol id="music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
+  <symbol id="split" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><path d="M6 15a6 6 0 0 0 6-6V6"/><circle cx="12" cy="3.5" r="0"/><path d="m15 6-3-3-3 3"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+  <symbol id="crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M22 12h-4M6 12H2M12 6V2M12 22v-4"/></symbol>
+  <symbol id="github" viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></symbol>
+</svg>
+
+<!-- 1 · Hook -->
+<section class="slide" id="s1">
+  <div class="top"><div class="brand"><img src="logo-mark.svg" alt="">Cutroom</div><div class="count">1/8</div></div>
+  <div class="head">
+    <h1>I typed one sentence. It edited the <em>whole video.</em></h1>
+  </div>
+  <div class="stage" style="top: 730px;">
+    <div class="card" style="padding: 40px 40px 36px; display: flex; flex-direction: column; gap: 30px; width: 858px;">
+      <div class="msg-user">Turn this into a 30 s TikTok. Cut the ums, punchy captions.</div>
+      <div class="claude"><i></i>Claude</div>
+      <div style="display:flex; flex-direction:column; gap: 20px;">
+        <div class="step"><svg class="ico"><use href="#check"/></svg><span>Transcribed <b>12 clips</b> with Whisper</span></div>
+        <div class="step"><svg class="ico"><use href="#check"/></svg><span>Kept the best takes, <b>0:29</b></span></div>
+        <div class="step"><svg class="ico"><use href="#check"/></svg><span>Added <b>word-by-word captions</b></span></div>
+      </div>
+      <div class="change"><span>3 changes</span><div><span class="pill keep">Keep</span><span class="pill revert">Revert</span></div></div>
+    </div>
+  </div>
+  <div class="stage" style="top: 1360px; font: 500 30px/1 var(--ui); color: var(--muted); display:flex; align-items:center; gap: 12px;">How it works <svg class="ico" style="width:28px;height:28px"><use href="#arrow"/></svg></div>
+</section>
+
+<!-- 2 · A folder is the project -->
+<section class="slide" id="s2">
+  <div class="top"><div class="brand"><img src="logo-mark.svg" alt="">Cutroom</div><div class="count">2/8</div></div>
+  <div class="head">
+    <h1>Drop in a folder of <em>raw footage.</em></h1>
+    <p class="sub">Loose files get sorted for you. Your originals are never touched.</p>
+  </div>
+  <div class="stage" style="top: 800px;">
+    <div class="card" style="padding: 34px 40px; width: 858px; font: 400 32px/1 var(--ui);">
+      <div style="display:flex; align-items:center; gap: 16px; font-weight: 600; padding-bottom: 26px; border-bottom: 2px solid var(--line);"><svg class="ico" style="color: var(--accent)"><use href="#folder"/></svg>lisbon-trip</div>
+      <div style="display:grid; grid-template-columns: 54px 1fr auto; row-gap: 0; align-items:center;">
+        <svg class="ico" style="color:var(--video-b); margin-top: 26px"><use href="#film"/></svg><div style="margin-top:26px"><b style="font-weight:600">raw/</b></div><div style="margin-top:26px; color:var(--muted); font-size: 26px">47 clips · 18 min</div>
+        <div></div><div style="grid-column: span 2; display:flex; gap: 12px; margin-top: 18px;">
+          <div class="frame" style="width:150px;height:96px;border-radius:12px"><img src="coast.svg" style="object-position: 20% 60%"></div>
+          <div class="frame" style="width:150px;height:96px;border-radius:12px"><img src="coast.svg" style="object-position: 90% 40%; transform: scale(1.6)"></div>
+          <div class="frame" style="width:150px;height:96px;border-radius:12px"><img src="coast.svg" style="object-position: 50% 80%; transform: scale(2.2)"></div>
+          <div class="frame" style="width:150px;height:96px;border-radius:12px"><img src="coast.svg" style="object-position: 10% 100%; transform: scale(2.8)"></div>
+        </div>
+        <svg class="ico" style="color:var(--comp-b); margin-top: 34px"><use href="#film"/></svg><div style="margin-top:34px"><b style="font-weight:600">references/</b></div><div style="margin-top:34px; color:var(--muted); font-size: 26px">videos you like</div>
+        <svg class="ico" style="color:var(--cap-b); margin-top: 34px"><use href="#image"/></svg><div style="margin-top:34px"><b style="font-weight:600">assets/</b></div><div style="margin-top:34px; color:var(--muted); font-size: 26px">logo, music</div>
+        <svg class="ico" style="color:var(--aud-b); margin-top: 34px"><use href="#music"/></svg><div style="margin-top:34px"><b style="font-weight:600">exports/</b></div><div style="margin-top:34px; color:var(--muted); font-size: 26px">finished videos</div>
+      </div>
+    </div>
+    <div style="margin-top: 30px; display:flex; gap: 16px; flex-wrap: wrap;">
+      <span class="pill ghost" style="font-weight:500; font-size: 26px; height: 54px">Or paste a TikTok / Reels link as a reference</span>
+    </div>
+  </div>
+</section>
+
+<!-- 3 · Storyboard first -->
+<section class="slide" id="s3">
+  <div class="top"><div class="brand"><img src="logo-mark.svg" alt="">Cutroom</div><div class="count">3/8</div></div>
+  <div class="head">
+    <h1>It pitches a <em>storyboard</em> before it cuts.</h1>
+  </div>
+  <div class="stage" style="top: 660px;">
+    <div class="card" style="padding: 34px 40px; width: 858px;">
+      <div class="label">PICK A HOOK</div>
+      <div style="display:flex; flex-direction:column; gap: 14px; margin-top: 22px;">
+        <div style="display:flex; gap: 20px; align-items:center; padding: 18px 24px; border-radius: 18px; border: 3px solid var(--accent); background: var(--selected); font: 500 30px/1.3 var(--ui);"><span style="width:30px;height:30px;border-radius:50%;border:9px solid var(--accent);flex:none"></span>“Nobody told me Lisbon has a coast like this.”</div>
+        <div style="display:flex; gap: 20px; align-items:center; padding: 18px 24px; border-radius: 18px; border: 2px solid var(--line); font: 400 30px/1.3 var(--ui); color: var(--text-2);"><span style="width:30px;height:30px;border-radius:50%;border:2px solid var(--line-strong);flex:none"></span>Open on the cliff, no words for 2 s</div>
+        <div style="display:flex; gap: 20px; align-items:center; padding: 18px 24px; border-radius: 18px; border: 2px solid var(--line); font: 400 30px/1.3 var(--ui); color: var(--text-2);"><span style="width:30px;height:30px;border-radius:50%;border:2px solid var(--line-strong);flex:none"></span>“3 days, 1 backpack, 0 plans.”</div>
+      </div>
+      <div class="label" style="margin-top: 32px">SHOT LIST</div>
+      <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 22px;">
+        <div><div class="frame" style="height:180px;border-radius:14px"><img src="coast.svg" style="object-position: 22% 50%"></div><div style="margin-top:12px;font:500 23px/1.25 var(--ui);color:var(--text-2)">1 · Cliff, wide</div></div>
+        <div><div class="frame" style="height:180px;border-radius:14px"><img src="coast.svg" style="object-position: 95% 50%; transform: scale(1.5)"></div><div style="margin-top:12px;font:500 23px/1.25 var(--ui);color:var(--text-2)">2 · Rocks</div></div>
+        <div><div class="frame" style="height:180px;border-radius:14px"><img src="coast.svg" style="object-position: 60% 50%; transform: scale(1.3)"></div><div style="margin-top:12px;font:500 23px/1.25 var(--ui);color:var(--text-2)">3 · Sea</div></div>
+        <div><div class="frame" style="height:180px;border-radius:14px"><img src="coast.svg" style="object-position: 24% 80%; transform: scale(2.4); transform-origin: 24% 74%"></div><div style="margin-top:12px;font:500 23px/1.25 var(--ui);color:var(--text-2)">4 · You</div></div>
+      </div>
+      <div style="margin-top: 28px; display:flex; justify-content:flex-end;"><span class="pill btn" style="height: 68px; font-size: 30px; padding: 0 34px">Approve &amp; create video</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 · Point at it -->
+<section class="slide" id="s4">
+  <div class="top"><div class="brand"><img src="logo-mark.svg" alt="">Cutroom</div><div class="count">4/8</div></div>
+  <div class="head">
+    <h1>Don’t like a part? <em>Point at it.</em></h1>
+  </div>
+  <div class="stage" style="top: 560px;">
+    <div class="card" style="width: 858px; overflow: hidden;">
+      <div class="frame" style="height: 360px; border-radius: 0;">
+        <img src="coast.svg" style="object-position: 30% 50%">
+        <div class="burn" style="bottom: 46px; font-size: 44px">and then we found <mark>THIS</mark></div>
+      </div>
+      <div class="tl">
+        <div class="ruler"><span style="left:0">0:00</span><span style="left:32%">0:10</span><span style="left:64%">0:20</span></div>
+        <div class="track"><div class="name">Captions</div><div class="lane">
+          <div class="clip c-cap" style="left:0;width:30%">so we drove</div><div class="clip c-cap" style="left:31%;width:33%">and then we found…</div><div class="clip c-cap" style="left:65%;width:35%">worth it</div></div></div>
+        <div class="track"><div class="name">Video</div><div class="lane">
+          <div class="clip c-video" style="left:0;width:30%">C0014.mov</div>
+          <div class="clip c-video" style="left:31%;width:33%">C0021.mov</div>
+          <div class="clip c-video" style="left:65%;width:35%">C0026.mov</div>
+          <div style="position:absolute; left: 30.5%; width: 34%; top: -82px; bottom: -6px; border: 3px solid #acd5fa; background: rgba(156,200,239,.14); border-radius: 10px;"></div>
+          <div class="playhead" style="left: 44%; top: -86px; bottom: -10px"></div>
+        </div></div>
+        <div class="track"><div class="name">Music</div><div class="lane"><div class="clip c-aud" style="left:0;width:100%">ambient-tide.wav</div></div></div>
+      </div>
+    </div>
+    <div style="margin-top: 30px; display:flex; flex-direction: column; gap: 24px; width: 858px;">
+      <div class="msg-user" style="display:flex; flex-direction:column; gap: 14px;"><span style="display:inline-flex; align-self:flex-start; align-items:center; gap: 10px; font: 600 24px/1 var(--ui); color: var(--accent); background: rgba(156,200,239,.12); padding: 10px 16px; border-radius: 999px"><svg class="ico" style="width:24px;height:24px"><use href="#crosshair"/></svg>0:09 – 0:20</span>This drags. Tighten it and punch in on “THIS”.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · Real tools -->
+<section class="slide" id="s5">
+  <div class="top"><div class="brand"><img src="logo-mark.svg" alt="">Cutroom</div><div class="count">5/8</div></div>
+  <div class="head">
+    <h1>Not a filter. <em>Real editing tools.</em></h1>
+    <p class="sub">Claude runs them for you and shows every step.</p>
+  </div>
+  <div class="stage" style="top: 790px; display:grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 858px;">
+    <div class="card" style="padding: 34px 32px; border-radius: 24px"><div style="font: 700 40px/1 var(--display)">FFmpeg</div><div style="margin-top:14px; font: 400 27px/1.35 var(--ui); color: var(--text-2)">Cuts, compositing, the final export</div></div>
+    <div class="card" style="padding: 34px 32px; border-radius: 24px"><div style="font: 700 40px/1 var(--display)">Whisper</div><div style="margin-top:14px; font: 400 27px/1.35 var(--ui); color: var(--text-2)">Transcripts and caption timing</div></div>
+    <div class="card" style="padding: 34px 32px; border-radius: 24px"><div style="font: 700 40px/1 var(--display)">HyperFrames</div><div style="margin-top:14px; font: 400 27px/1.35 var(--ui); color: var(--text-2)">Titles and motion graphics</div></div>
+    <div class="card" style="padding: 34px 32px; border-radius: 24px"><div style="font: 700 40px/1 var(--display)">Apple Vision</div><div style="margin-top:14px; font: 400 27px/1.35 var(--ui); color: var(--text-2)">Cut the subject out, on your Mac</div></div>
+    <div class="card" style="padding: 34px 32px; border-radius: 24px"><div style="font: 700 40px/1 var(--display)">yt-dlp</div><div style="margin-top:14px; font: 400 27px/1.35 var(--ui); color: var(--text-2)">Grab a reference video from a link</div></div>
+    <div class="card" style="padding: 34px 32px; border-radius: 24px"><div style="font: 700 40px/1 var(--display)">ElevenLabs</div><div style="margin-top:14px; font: 400 27px/1.35 var(--ui); color: var(--text-2)">Voice-over in your own voice, if you want</div></div>
+  </div>
+</section>
+
+<!-- 6 · One shoot, many cuts -->
+<section class="slide" id="s6">
+  <div class="top"><div class="brand"><img src="logo-mark.svg" alt="">Cutroom</div><div class="count">6/8</div></div>
+  <div class="head">
+    <h1>One shoot. <em>Every version</em> you need.</h1>
+    <p class="sub">Split any chat into a new cut. Each one keeps its own edit.</p>
+  </div>
+  <div class="stage" style="top: 800px; width: 858px;">
+    <div style="display:flex; gap: 28px; align-items: stretch;">
+      <div class="frame" style="width: 300px; height: 533px; flex: none; border-radius: 22px; border: 2px solid var(--line)">
+        <img src="coast.svg" style="object-position: 23% 50%">
+        <div class="burn" style="top: 300px; font-size: 38px; padding: 0 20px">wir haben <mark>DAS</mark> gefunden</div>
+      </div>
+      <div style="flex: 1; display:flex; flex-direction:column; gap: 16px;">
+        <div class="label" style="margin-bottom: 4px">CHATS IN THIS PROJECT</div>
+        <div class="card" style="padding: 24px 26px; border-radius: 20px; display:flex; justify-content:space-between; align-items:center"><span style="font: 600 30px/1 var(--ui)">Main cut</span><span style="font: 500 26px/1 var(--mono); color: var(--muted)">0:58</span></div>
+        <div style="display:flex; align-items:center; gap: 12px; padding-left: 26px; color: var(--muted); font: 500 24px/1 var(--ui)"><svg class="ico" style="width:26px;height:26px; transform: rotate(180deg) scaleX(-1)"><use href="#split"/></svg>Split from here</div>
+        <div class="card" style="padding: 24px 26px; border-radius: 20px; display:flex; justify-content:space-between; align-items:center; margin-left: 30px"><span style="font: 600 30px/1 var(--ui)">Teaser</span><span style="font: 500 26px/1 var(--mono); color: var(--muted)">0:15</span></div>
+        <div class="card" style="padding: 24px 26px; border-radius: 20px; display:flex; justify-content:space-between; align-items:center; margin-left: 30px; border-color: var(--accent); background: var(--selected)"><span style="font: 600 30px/1 var(--ui)">German</span><span style="font: 500 26px/1 var(--mono); color: var(--text-2)">0:58</span></div>
+        <div class="card" style="padding: 24px 26px; border-radius: 20px; display:flex; justify-content:space-between; align-items:center; margin-left: 30px"><span style="font: 600 30px/1 var(--ui)">Other brand</span><span style="font: 500 26px/1 var(--mono); color: var(--muted)">0:58</span></div>
+      </div>
+    </div>
+    <div style="margin-top: 26px; display:flex; align-items:center; gap: 14px; font: 500 26px/1 var(--ui); color: var(--text-2)"><svg class="ico" style="width:28px;height:28px; color: var(--muted)"><use href="#undo"/></svg>Every step is a version. Go back to any of them.</div>
+  </div>
+</section>
+
+<!-- 7 · Brand kits + safe area -->
+<section class="slide" id="s7">
+  <div class="top"><div class="brand"><img src="logo-mark.svg" alt="">Cutroom</div><div class="count">7/8</div></div>
+  <div class="head">
+    <h1>It knows where <em>TikTok’s buttons</em> go.</h1>
+    <p class="sub">Brand kits hold your logo, fonts, colours and caption style. Nothing lands under the UI.</p>
+  </div>
+  <div class="stage" style="top: 850px; width: 858px; display:flex; gap: 28px;">
+    <div class="frame" style="width: 320px; height: 569px; flex:none; border-radius: 22px; border: 2px solid var(--line)">
+      <img src="coast.svg" style="object-position: 23% 50%">
+      <!-- shaded platform zones -->
+      <div style="position:absolute; left:0; right:0; top:0; height: 48px; background: repeating-linear-gradient(-45deg, rgba(255,173,168,.38) 0 6px, rgba(255,173,168,.12) 6px 14px)"></div>
+      <div style="position:absolute; left:0; right:0; bottom:0; height: 128px; background: repeating-linear-gradient(-45deg, rgba(255,173,168,.38) 0 6px, rgba(255,173,168,.12) 6px 14px)"></div>
+      <div style="position:absolute; right:0; width: 46px; top: 250px; bottom: 128px; background: repeating-linear-gradient(-45deg, rgba(255,173,168,.38) 0 6px, rgba(255,173,168,.12) 6px 14px)"></div>
+      <div style="position:absolute; right: 10px; top: 268px; display:flex; flex-direction:column; gap: 22px;"><i style="width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.85)"></i><i style="width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.85)"></i><i style="width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.85)"></i></div>
+      <!-- title and caption boxes, inside the safe area -->
+      <div style="position:absolute; left: 22px; right: 60px; top: 70px; border: 2px dashed var(--accent); border-radius: 8px; padding: 8px 10px; font: 800 30px/1.05 var(--display); color:#fff;">LISBON<br>IN 3 DAYS</div>
+      <div style="position:absolute; left: 22px; right: 60px; top: 360px; border: 2px dashed var(--accent); border-radius: 8px; padding: 6px; text-align:center; font: 800 26px/1.1 var(--display); color:#fff; text-shadow: 0 2px 0 rgba(0,0,0,.4)">we found <span style="color:#ffe08a">THIS</span></div>
+    </div>
+    <div class="card" style="flex: 1; padding: 30px 28px; border-radius: 24px; display:flex; flex-direction:column; gap: 26px;">
+      <div><div class="label">LOGO</div><div style="margin-top:14px; display:flex; gap: 12px"><div style="width:84px;height:84px;border-radius:16px;background:#f3efe6;display:grid;place-items:center;font:800 30px/1 var(--display);color:#1f3b40">LT</div><div style="width:84px;height:84px;border-radius:16px;background:#1f3b40;display:grid;place-items:center;font:800 30px/1 var(--display);color:#f3efe6">LT</div></div></div>
+      <div><div class="label">COLOURS</div><div style="margin-top:14px; display:flex; gap: 10px"><i style="width:56px;height:56px;border-radius:50%;background:#1f3b40"></i><i style="width:56px;height:56px;border-radius:50%;background:#ffe08a"></i><i style="width:56px;height:56px;border-radius:50%;background:#f3efe6"></i><i style="width:56px;height:56px;border-radius:50%;background:#c46a4a"></i></div></div>
+      <div><div class="label">FONTS</div><div style="margin-top:12px; font: 800 38px/1.1 var(--display)">Inter Display</div><div style="font: 400 26px/1.3 var(--ui); color: var(--text-2)">captions: bold, one word at a time</div></div>
+      <div style="margin-top: auto; display:flex; align-items:center; gap: 12px; font: 600 25px/1.2 var(--ui); color: var(--green); background: var(--green-bg); border-radius: 14px; padding: 16px 18px;"><svg class="ico" style="width:26px;height:26px"><use href="#check"/></svg>Inside the safe area</div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 · CTA -->
+<section class="slide" id="s8">
+  <div class="top"><div class="brand" style="visibility:hidden"><img src="logo-mark.svg" alt="">Cutroom</div><div class="count">8/8</div></div>
+  <div class="stage" style="top: 430px; width: 858px;">
+    <img src="logo-mark.svg" alt="" style="width: 200px; height: 200px; display:block;">
+    <h1 style="margin-top: 56px; font-size: 128px">Cutroom</h1>
+    <p class="sub" style="margin-top: 22px; font-size: 44px; color: var(--text)">The video editor you talk to.</p>
+    <div style="margin-top: 70px; display:flex; flex-wrap: wrap; gap: 16px;">
+      <span class="pill ghost" style="font-weight: 500">Open source</span>
+      <span class="pill ghost" style="font-weight: 500">macOS</span>
+      <span class="pill ghost" style="font-weight: 500">Runs on your Claude account</span>
+    </div>
+    <div class="card" style="margin-top: 70px; padding: 30px 34px; display:flex; align-items:center; gap: 22px; border-radius: 24px">
+      <svg class="ico" style="width:44px;height:44px;color:var(--text)"><use href="#github"/></svg>
+      <span style="font: 600 40px/1 var(--ui); letter-spacing: -0.01em">github.com/Pizajolo/Cutroom</span>
+    </div>
+    <p style="margin-top: 40px; font: 400 32px/1.4 var(--ui); color: var(--text-2)">Follow to see what it cuts next.</p>
+  </div>
+</section>
+
+<script>
+  if (location.search.includes('guides')) document.body.classList.add('guides');
+</script>
+</body>
+</html>
